@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>短视频提示词生成器</title>
+<style>
+:root{
+  --bg:#f3f5fa; --card:#ffffff; --ink:#1b2230; --sub:#667085; --line:#e4e8f0;
+  --accent:#4f5bd5; --accent-2:#0f9d8a; --accent-soft:#eef0ff; --warn:#c2410c;
+  --radius:14px; --shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(16,24,40,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.55}
+button,input,textarea{font-family:inherit;font-size:inherit}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:18px 24px;background:linear-gradient(120deg,#1f2440,#2c3670 55%,#0f5f66);color:#fff}
+.top h1{margin:0;font-size:20px;letter-spacing:.5px}
+.top p{margin:4px 0 0;font-size:12.5px;opacity:.82}
+.top .top-actions{display:flex;gap:8px}
+.top .btn.ghost{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28);color:#fff}
+.top .btn.ghost:hover{background:rgba(255,255,255,.22)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,460px);gap:16px;padding:18px 24px 40px;max-width:1500px;margin:0 auto;align-items:start}
+@media (max-width:1050px){.layout{grid-template-columns:1fr}}
+.col-form,.col-out{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.card-head h2{margin:0;font-size:16px;display:flex;align-items:center;gap:8px}
+.idx{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700}
+.lock{font-size:12.5px;color:var(--sub);display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none;background:#f7f8fb;border:1px solid var(--line);padding:3px 9px;border-radius:999px}
+.lock input{accent-color:var(--accent);margin:0}
+.lock.on{background:#fff4e5;border-color:#f5c98a;color:#8a4b00}
+.groups{display:flex;flex-direction:column;gap:12px}
+.grp{border:1px dashed #dfe4ee;border-radius:11px;padding:9px 11px 10px;background:#fbfcfe}
+.grp-head{display:flex;align-items:center;gap:8px;margin-bottom:7px;flex-wrap:wrap}
+.grp-title{font-size:13px;font-weight:700;color:#344054}
+.grp-title small{font-weight:400;color:#98a2b3;margin-left:4px}
+.mode{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:11.5px;margin-left:auto}
+.mode button{border:0;background:#fff;padding:2px 8px;cursor:pointer;color:var(--sub)}
+.mode button.on{background:var(--accent);color:#fff}
+.cleargrp{border:0;background:none;color:#98a2b3;font-size:11.5px;cursor:pointer;padding:2px 4px}
+.cleargrp:hover{color:var(--warn)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid #d5dbe8;background:#fff;color:#344054;border-radius:999px;padding:3px 11px;font-size:12.5px;cursor:pointer;transition:all .12s;user-select:none}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 2px 6px rgba(79,91,213,.28)}
+.chip.custom{border-style:dashed;border-color:#a8b0f0}
+.chip.custom.on{background:var(--accent-2);border-color:var(--accent-2);border-style:solid;box-shadow:0 2px 6px rgba(15,157,138,.25)}
+.chip.custom .x{margin-left:4px;opacity:.75;font-size:11px}
+.custom-row{display:flex;gap:6px;margin-top:7px}
+.custom-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:12.5px;outline:none;background:#fff}
+.custom-row input:focus{border-color:var(--accent)}
+.custom-row button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:0 11px;font-size:12.5px;cursor:pointer;color:#344054;white-space:nowrap}
+.custom-row button:hover{border-color:var(--accent);color:var(--accent)}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:7px 14px;font-size:13px;cursor:pointer;transition:all .12s;white-space:nowrap}
+.btn:hover{border-color:#b9c0e8;background:#f7f8ff}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{background:#3f4bc4}
+.btn.soft{background:var(--accent-soft);border-color:#cdd3fb;color:#3340b8;font-weight:600}
+.btn.soft:hover{background:#e2e6ff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:9px 0 4px}
+.hint{font-size:12px;color:#98a2b3}
+.field{display:flex;flex-direction:column;gap:5px;margin-top:9px}
+.flabel{font-size:12.5px;font-weight:700;color:#344054}
+.inp,.ta{border:1px solid var(--line);border-radius:9px;padding:7px 10px;outline:none;background:#fff;color:var(--ink);width:100%}
+.inp:focus,.ta:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,91,213,.1)}
+.ta{resize:vertical;line-height:1.65}
+.inp.sm{width:82px;padding:4px 7px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:560px){.row2{grid-template-columns:1fr}}
+.out{background:#0f1426;color:#e6e9ff;border-radius:11px;padding:13px 14px;font-family:"Cascadia Mono","Consolas","Microsoft YaHei",monospace;font-size:12.8px;line-height:1.8;white-space:pre-wrap;word-break:break-word;margin:0;min-height:120px;max-height:420px;overflow:auto}
+.out:empty::before{content:"点击「生成完整提示词」，或直接在左侧勾选，预览会自动刷新…";color:#7c86b8}
+.batch-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}
+.batch-bar label{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.batch-list{margin-top:10px;display:flex;flex-direction:column;gap:10px;max-height:640px;overflow:auto;padding-right:4px}
+.batch-item{border:1px solid var(--line);border-radius:11px;padding:9px 11px;background:#fbfcff}
+.batch-item .bi-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.batch-item .bi-no{font-size:12px;font-weight:700;color:var(--accent)}
+.batch-item pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:12.3px;line-height:1.7;color:#2b3445;font-family:inherit}
+.mini{border:1px solid var(--line);background:#fff;border-radius:7px;padding:2px 9px;font-size:11.5px;cursor:pointer;color:#475467}
+.mini:hover{border-color:var(--accent);color:var(--accent)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent-2);margin-right:5px;vertical-align:1px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;padding:8px 18px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:all .22s;z-index:99}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+footer{text-align:center;color:#98a2b3;font-size:12px;padding:0 20px 26px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <h1>短视频提示词生成器</h1>
+    <p>主体 · 服装 · 背景 · 镜头语言 · 说话内容 —— 自由组合，单条生成 / 批量 100–200 条 / 一键导出</p>
+  </div>
+  <div class="top-actions">
+    <button class="btn ghost" id="btnSample" title="用成品案例填充所有选项">载入成品案例</button>
+    <button class="btn ghost" id="btnReset">清空重选</button>
+  </div>
+</header>
+
+<main class="layout">
+  <div class="col-form">
+
+    <section class="card">
+      <div class="card-head"><h2><span class="idx">1</span>主体</h2><label class="lock"><input type="checkbox" data-lock="subject"> 批量时锁定本环节</label></div>
+      <div class="groups" id="dim-subject"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2><span class="idx">2</span>服装</h2><label class="lock"><input type="checkbox" data-lock="outfit"> 批量时锁定本环节</label></div>
+      <div class="groups" id="dim-outfit"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2><span class="idx">3</span>背景</h2><label class="lock"><input type="checkbox" data-lock="scene"> 批量时锁定本环节</label></div>
+      <div class="groups" id="dim-scene"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2><span class="idx">4</span>镜头语言</h2><label class="lock"><input type="checkbox" data-lock="camera"> 批量时锁定本环节</label></div>
+      <div class="groups" id="dim-camera"></div>
+    </section>
+
+    <section class="card" id="sec-speech">
+      <div class="card-head"><h2><span class="idx">5</span>说话内容</h2><label class="lock"><input type="checkbox" data-lock="speech"> 批量时锁定本环节</label></div>
+      <div class="field">
+        <label class="flabel">口播风格 <span class="hint" style="font-weight:400">（单选）</span></label>
+        <div class="chips" id="styleChips"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label class="flabel">视频主题</label><input id="inpTopic" class="inp" placeholder="如：我在无锡当男科女医生 / 日常打个招呼"></div>
+        <div class="field"><label class="flabel">城市 / 地点</label><input id="inpCity" class="inp" placeholder="如：无锡"></div>
+      </div>
+      <div class="field">
+        <label class="flabel">原始样板 <span class="hint" style="font-weight:400">（仿写的依据，可粘贴任意一条口播）</span></label>
+        <textarea id="inpSample" class="ta" rows="4" placeholder="例：我在无锡上班，是一名，男科的，女医生。估计没什么人能刷到我吧，打个招呼我都会好好回复的。"></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn soft" id="btnImitate">① 按样板仿写</button>
+        <button class="btn soft" id="btnDraft">② 按提示词生成口播</button>
+        <button class="btn ghost" id="btnSpeechClear">清空草稿</button>
+        <span class="hint" id="speechHint">本地句式模板生成，可多次点击换一版，再手动润色</span>
+      </div>
+      <div class="field">
+        <label class="flabel">最终口播 <span class="hint" style="font-weight:400">（可手动修改，改完自动同步到提示词）</span></label>
+        <textarea id="inpSpeech" class="ta" rows="5" placeholder="点击上方按钮生成草稿，或直接在这里写/粘贴一条口播…"></textarea>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2><span class="idx">6</span>视频参数</h2><label class="lock"><input type="checkbox" data-lock="params" checked> 批量时锁定本环节</label></div>
+      <div class="groups" id="dim-params"></div>
+      <div class="field">
+        <label class="flabel">负面提示词</label>
+        <textarea id="inpNeg" class="ta" rows="2" placeholder="不希望画面/声音中出现的内容"></textarea>
+      </div>
+    </section>
+
+  </div>
+
+  <aside class="col-out">
+
+    <section class="card">
+      <div class="card-head"><h2><span class="idx">7</span>完整提示词</h2><button class="btn primary" id="btnGen">生成完整提示词</button></div>
+      <pre id="outPrompt" class="out"></pre>
+      <div class="btn-row">
+        <button class="btn" id="btnCopyOne">一键复制</button>
+        <button class="btn" id="btnTxtOne">导出 TXT</button>
+        <span class="hint" id="oneStatus">左侧改动会自动实时刷新</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2><span class="idx">8</span>批量生成</h2></div>
+      <div class="batch-bar">
+        <label>生成数量 <input type="number" id="inpCount" class="inp sm" value="100" min="1" max="200"></label>
+        <span class="hint">默认 100 条，最多 200 条</span>
+      </div>
+      <p class="hint" style="margin:6px 0 0">在左侧各环节右上角勾选「锁定本环节」，该环节就保持不变；未锁定的环节随机组合。</p>
+      <div class="btn-row">
+        <button class="btn primary" id="btnBatch">一键批量生成</button>
+        <button class="btn" id="btnCopyAll" disabled>复制全部</button>
+        <button class="btn" id="btnTxtAll" disabled>导出 TXT</button>
+      </div>
+      <div class="hint" id="batchStatus"></div>
+      <div id="batchList" class="batch-list"></div>
+    </section>
+
+  </aside>
+</main>
+
+<footer>单文件网页，离线可用 · 所有生成逻辑均在浏览器本地完成，不会上传任何内容</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= 数据配置 ================= */
+const DATA = {
+  subject: { name: '主体', groups: [
+    { key: 'identity', label: '人物身份', pmin: 1, pmax: 1, options: ['女医生','男科女医生','儿科护士','大学生','职场白领','宝妈','健身教练','美食博主','程序员','小学老师','咖啡店店主','网约车司机','退休阿姨','返乡创业青年','美妆博主','律师','心理咨询师','花艺师','摄影师','宠物店老板','外卖小哥','民宿老板','会计','设计师','研究生'] },
+    { key: 'look', label: '外貌特征', pmin: 1, pmax: 2, options: ['戴着无框圆眼镜','戴着黑框眼镜','长发披肩','利落短发','扎低马尾','空气刘海','素颜淡妆','皮肤白皙','笑起来有酒窝','浓眉大眼','微胖圆脸','高挑纤细','小麦肤色','戴棒球帽','背着帆布包','戴银色耳环','染栗色卷发','留着干净寸头','眉毛浓密','笑起来眼睛弯弯','戴细框金丝眼镜','扎丸子头','头发随意盘起','戴着头戴式耳机'] },
+    { key: 'expr', label: '表情神态', pmin: 1, pmax: 2, options: ['笑容灿烂、露出牙齿','微笑自然','眉眼弯弯','正视镜头','表情认真专注','略带惊讶','俏皮眨眼','若有所思','温柔亲切','自信从容','有点委屈','开怀大笑','嘟嘴撒娇','一脸真诚','淡定从容','眼神发亮','抿嘴浅笑','挑眉一笑'] },
+    { key: 'action', label: '动作姿态', pmin: 1, pmax: 2, options: ['一边走路一边说话','对着镜头比手势','挥手打招呼','托腮思考','低头整理衣角','竖起大拇指','边走边回头','手拿咖啡杯','翻看手中书本','指向屏幕上方','双手摊开','边说话边点头','靠在墙边说话','坐在台阶上说话','推门走进画面','把头发别到耳后','整理袖口','对着镜头摊手耸肩'] }
+  ]},
+  outfit: { name: '服装', groups: [
+    { key: 'style', label: '服装款式', pmin: 1, pmax: 1, options: ['新中式交领外搭','宽松卫衣','简约白衬衫','针织开衫','碎花连衣裙','工装外套','冲锋衣','西装外套','运动套装','牛仔外套','国风旗袍','粗针织毛衣','Polo衫','吊带背心','风衣','棉麻宽松衬衫','短款羽绒服','灯芯绒外套','连帽卫衣','A字半身裙'] },
+    { key: 'color', label: '颜色', pmin: 1, pmax: 1, options: ['浅青色（薄荷绿）','奶白色','雾霾蓝','米杏色','浅灰色','燕麦色','焦糖棕','黑色','藏青色','樱花粉','复古红','牛油果绿','淡黄色','卡其色','奶油黄','烟灰紫'] },
+    { key: 'match', label: '搭配配饰', pmin: 1, pmax: 2, options: ['内搭白色打底衫','黑色直筒长裤','帆布鞋','小白鞋','乐福鞋','珍珠耳钉','细链条项链','帆布托特包','银色手表','棒球帽','针织围巾','金属框眼镜','简约手链','系一条细腰带','挎一个小方包','穿一件宽松开衫','戴一块运动手表','扎一条发带'] }
+  ]},
+  scene: { name: '背景', groups: [
+    { key: 'place', label: '场景', pmin: 1, pmax: 1, options: ['城市路边','热闹的街区','安静的咖啡馆','图书馆一角','办公室工位','家里客厅','小阳台','公园草地','校园操场','地铁站口','菜市场','海边栈道','夜市摊边','健身房','厨房','街头书店','老城区小巷','商场中庭','乡间小路','天台','公交站台','小区楼下','花店门口','奶茶店窗边','医院走廊'] },
+    { key: 'time', label: '时间', pmin: 1, pmax: 1, options: ['清晨','上午','中午','下午','傍晚','晚上','深夜','雨天午后','周末早晨','黄昏时分','早上通勤时段','夏日午后'] },
+    { key: 'light', label: '光线', pmin: 1, pmax: 1, options: ['光线柔和（漫反射自然光）','暖黄色灯光','冷白色顶光','夕阳逆光','窗边自然光','霓虹灯光','落日余晖','明亮日光','昏暗氛围光','影棚柔光','路灯暖光','树影斑驳的光线'] },
+    { key: 'mood', label: '环境氛围', pmin: 0, pmax: 2, options: ['松弛自然','烟火气十足','温馨治愈','文艺安静','忙碌都市感','清新元气','复古怀旧','深夜静谧','热闹喧嚣','雨后清新','生活气息浓厚','悠闲惬意','略带故事感','明媚轻快'] }
+  ]},
+  camera: { name: '镜头语言', groups: [
+    { key: 'angle', label: '机位视角', pmin: 1, pmax: 1, options: ['手机前置摄像头自拍视角','手机后置拍摄','第一人称视角','第三人称跟拍视角','低角度仰拍','高角度俯拍','侧面拍摄','过肩镜头','自拍杆视角','手持vlog视角'] },
+    { key: 'shot', label: '景别', pmin: 1, pmax: 1, options: ['特写','近景（半身照）','中景','全景','远景','大特写'] },
+    { key: 'move', label: '运镜方式', pmin: 0, pmax: 2, options: ['固定机位','缓慢推近','缓慢拉远','横向摇镜','跟随移动','手持轻微晃动','环绕运镜','升降镜头','缓慢上摇','轻微推拉呼吸感'] },
+    { key: 'dof', label: '景深与画质', pmin: 1, pmax: 1, options: ['景深较深（人物和背景都相对清晰）','浅景深（背景虚化）','背景强虚化','4K高清画质','轻微胶片颗粒','画面稳定无抖动','柔和电影感调色'] },
+    { key: 'compose', label: '构图与角度', pmin: 1, pmax: 2, options: ['人物位于画面正中','三分法构图','平视角度','略微俯视','居中偏左','留白构图','对称构图','前景带一点遮挡','人物占画面三分之一'] }
+  ]}
+};
+
+const PARAMS = [
+  { key: 'ratio',   label: '视频比例', options: ['9:16 竖屏','16:9 横屏','3:4 竖屏','1:1 方形','4:5 竖屏'] },
+  { key: 'duration',label: '时长',     options: ['15秒','30秒','45秒','60秒','90秒','3分钟'] },
+  { key: 'vstyle',  label: '画面风格', options: ['真实写实','电影感','日系清新','复古胶片','生活Vlog','治愈系','轻喜剧','高级质感','纪实风'] },
+  { key: 'voice',   label: '声音',     options: ['原声口播','原声+轻音乐BGM','温柔女声配音','磁性男声配音','轻快女声','干净无杂音','环境音+原声'] }
+];
+
+const DEF_PARAMS = { ratio: '9:16 竖屏', duration: '30秒', vstyle: '真实写实', voice: '原声口播' };
+const DEF_NEG = '画面无水印，不出现畸形手指，面部不崩坏，不模糊、不过曝，不出现多余文字';
+const DEF_SAMPLE = '我在无锡上班，是一名，男科的，女医生。估计没什么人能刷到我吧，估计没多少能刷到我吧，打个招呼我都会好好回复的。';
+const STYLES = ['自然亲切','轻松幽默','真诚聊天','专业干货','种草分享','情感共鸣','俏皮可爱','沉稳大气'];
+
+/* ================= 全局状态 ================= */
+function emptySel() {
+  const o = {};
+  for (const dim in DATA) { o[dim] = {}; DATA[dim].groups.forEach(g => o[dim][g.key] = []); }
+  return o;
+}
+const state = {
+  sel: emptySel(),
+  mode: {},               // 'dim.key' -> 'multi' | 'single'
+  params: Object.assign({}, DEF_PARAMS),
+  style: '自然亲切',
+  locked: { subject: false, outfit: false, scene: false, camera: false, speech: false, params: true },
+  batch: [],              // 批量结果数组
+  prompt: ''              // 当前完整提示词
+};
+Object.keys(DATA).forEach(dim => DATA[dim].groups.forEach(g => state.mode[dim + '.' + g.key] = 'multi'));
+
+/* ================= 工具函数 ================= */
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function $(id){ return document.getElementById(id); }
+function uniq(arr){ return Array.from(new Set(arr)); }
+function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+function pickN(arr, n) {
+  const a = arr.slice(); const out = [];
+  n = Math.min(n, a.length);
+  while (out.length < n) out.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]);
+  return out;
+}
+function randInt(min, max){ return min + Math.floor(Math.random() * (max - min + 1)); }
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._tm); t._tm = setTimeout(() => t.classList.remove('show'), 1800);
+}
+function getGroup(dim, key){ return DATA[dim].groups.find(g => g.key === key); }
+function getMode(dim, key){ return state.mode[dim + '.' + key] || 'multi'; }
+
+/* ================= 渲染：主体/服装/背景/镜头 ================= */
+function renderDim(dim) {
+  const box = $('dim-' + dim);
+  box.innerHTML = '';
+  DATA[dim].groups.forEach(g => box.appendChild(buildGroup(dim, g)));
+}
+function buildGroup(dim, g) {
+  const wrap = document.createElement('div'); wrap.className = 'grp';
+  const sel = state.sel[dim][g.key];
+  const mode = getMode(dim, g.key);
+
+  const head = document.createElement('div'); head.className = 'grp-head';
+  head.innerHTML = '<span class="grp-title">' + esc(g.label) +
+    '<small>' + (mode === 'single' ? '单选' : '可多选') + '</small></span>';
+
+  const toggle = document.createElement('div'); toggle.className = 'mode';
+  ['multi', 'single'].forEach(m => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.textContent = m === 'multi' ? '多选' : '单选';
+    if (mode === m) b.className = 'on';
+    b.onclick = () => {
+      state.mode[dim + '.' + g.key] = m;
+      if (m === 'single' && sel.length > 1) sel.splice(1);
+      renderDim(dim); afterChange();
+    };
+    toggle.appendChild(b);
+  });
+  head.appendChild(toggle);
+
+  const clr = document.createElement('button'); clr.type = 'button'; clr.className = 'cleargrp';
+  clr.textContent = '清除';
+  clr.onclick = () => { state.sel[dim][g.key] = []; renderDim(dim); afterChange(); };
+  head.appendChild(clr);
+  wrap.appendChild(head);
+
+  const chips = document.createElement('div'); chips.className = 'chips';
+  const pool = g.options;
+  const all = pool.concat(sel.filter(v => pool.indexOf(v) < 0));
+  all.forEach(v => {
+    const isOn = sel.indexOf(v) >= 0;
+    const isCustom = pool.indexOf(v) < 0;
+    const c = document.createElement('span');
+    c.className = 'chip' + (isOn ? ' on' : '') + (isCustom ? ' custom' : '');
+    c.innerHTML = esc(v) + (isCustom ? '<span class="x">×</span>' : '');
+    c.title = isCustom ? '自定义项：点击移除' : '点击选择/取消';
+    c.onclick = () => {
+      const cur = state.sel[dim][g.key];
+      const i = cur.indexOf(v);
+      if (isCustom) { cur.splice(i, 1); }
+      else if (i >= 0) { cur.splice(i, 1); }
+      else if (getMode(dim, g.key) === 'single') { cur.length = 0; cur.push(v); }
+      else { cur.push(v); }
+      renderDim(dim); afterChange();
+    };
+    chips.appendChild(c);
+  });
+  wrap.appendChild(chips);
+
+  const crow = document.createElement('div'); crow.className = 'custom-row';
+  const inp = document.createElement('input');
+  inp.placeholder = '自定义' + g.label + '，回车添加…';
+  inp.maxLength = 60;
+  const add = () => {
+    const v = inp.value.trim();
+    if (!v) return;
+    const cur = state.sel[dim][g.key];
+    if (cur.indexOf(v) < 0) {
+      if (getMode(dim, g.key) === 'single') cur.length = 0;
+      cur.push(v);
+    }
+    inp.value = '';
+    renderDim(dim); afterChange();
+  };
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+  const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '+ 添加';
+  btn.onclick = add;
+  crow.appendChild(inp); crow.appendChild(btn);
+  wrap.appendChild(crow);
+  return wrap;
+}
+
+/* ================= 渲染：说话风格 / 视频参数 ================= */
+function renderStyleChips() {
+  const box = $('styleChips'); box.innerHTML = '';
+  STYLES.forEach(s => {
+    const c = document.createElement('span');
+    c.className = 'chip' + (state.style === s ? ' on' : '');
+    c.textContent = s;
+    c.onclick = () => { state.style = s; renderStyleChips(); afterChange(); };
+    box.appendChild(c);
+  });
+}
+function renderParams() {
+  const box = $('dim-params'); box.innerHTML = '';
+  PARAMS.forEach(p => {
+    const g = document.createElement('div'); g.className = 'grp'; g.style.background = '#fbfcfe';
+    const title = document.createElement('div'); title.className = 'grp-head';
+    title.innerHTML = '<span class="grp-title">' + esc(p.label) + '<small>单选</small></span>';
+    g.appendChild(title);
+    const chips = document.createElement('div'); chips.className = 'chips';
+    p.options.forEach(v => {
+      const c = document.createElement('span');
+      c.className = 'chip' + (state.params[p.key] === v ? ' on' : '');
+      c.textContent = v;
+      c.onclick = () => { state.params[p.key] = v; renderParams(); afterChange(); };
+      chips.appendChild(c);
+    });
+    g.appendChild(chips);
+    box.appendChild(g);
+  });
+}
+/* ================= 口播句式模板库 ================= */
+/* {identity}=人物身份  {city}=城市/地点  {topic}=视频主题 */
+const SPEECH = {
+  '自然亲切': {
+    open: ['嗨，刷到我的朋友先别划走～', '哈喽大家好呀，', '今天想跟大家唠两句，', '早就想来打个招呼了，'],
+    self: ['我是在{city}上班的{identity}，', '我是一名{identity}，平时就在{city}工作，', '先自我介绍一下，我是{city}的一名{identity}，', '我在{city}做{identity}，'],
+    body: ['今天就跟大家聊聊「{topic}」这个话题。', '关于「{topic}」，我攒了不少实在的经验想分享给你。', '很多朋友都问过我「{topic}」的事，今天一次说清楚。', '借着这条视频，说说我心里对「{topic}」的真实想法。'],
+    close: ['觉得有用就点个赞，有想问的评论区留言，我都会好好回复的。', '关注我，下期接着聊，咱们评论区见～', '有同款经历的，评论区吱一声，我们聊聊。', '谢谢你看到这里，祝你今天顺顺利利。']
+  },
+  '轻松幽默': {
+    open: ['家人们谁懂啊，', '别划走别划走，说的就是你，', '今天不整虚的，', '刷到这条算你运气好，'],
+    self: ['我一个在{city}搬砖的{identity}，', '别人上班摸鱼，我这个{city}的{identity}是真闲不下来，', '说出来你们可能不信，我是做{identity}的，', '我，{city}一名平平无奇的{identity}，'],
+    body: ['「{topic}」这事儿，说多了都是泪，今天必须说道说道。', '你们天天问的「{topic}」，今天我用大白话给你整明白。', '关于「{topic}」，我有一肚子话不吐不快。', '「{topic}」到底是怎么回事？听我给你盘一盘。'],
+    close: ['笑不活了的话，记得点个关注再走。', '评论区说说你遇到过没，我挨个回。', '先赞后看，好运不断，散会！', '看完不点赞，我可要顺着网线来找你了啊。']
+  },
+  '真诚聊天': {
+    open: ['说实话，', '今天不聊别的，就想跟你们掏心窝子说几句。', '录这条视频之前，我想了很久。', '有些话，想认真跟屏幕前的你说说。'],
+    self: ['我在{city}工作，是一名{identity}。', '我就是一个普普通通在{city}上班的{identity}，', '我是{city}的{identity}，', '在{city}做{identity}的这些年，'],
+    body: ['最近总有人问我「{topic}」的事，我想认真回答一下。', '关于「{topic}」，我把自己最真实的感受讲给你听。', '其实「{topic}」没那么复杂，只是很少有人跟你说实话。', '「{topic}」这件事，我走过弯路，所以更想提醒你几句。'],
+    close: ['如果恰好刷到我，说明咱们有缘，打个招呼我都会好好回复的。', '谢谢你看到这里，愿你今天顺顺利利。', '有同样感受的，评论区留句话，我都在。', '不图别的，能帮到一个人就值了。']
+  },
+  '专业干货': {
+    open: ['一条视频讲清楚，', '做了这么多年，', '建议先收藏再看——', '今天说点实在的，'],
+    self: ['我是在{city}工作的{identity}，', '作为一名{identity}，', '我在{city}从事{identity}工作，', '我是{city}的{identity}，'],
+    body: ['今天讲透「{topic}」的三个关键点，记不住就先收藏。', '关于「{topic}」，记住下面几点就够了。', '「{topic}」最容易被忽略的细节，今天一次讲明白。', '「{topic}」别急着跟风，先弄清楚这几个问题。'],
+    close: ['还有不懂的，评论区直接问，我看到都会回。', '关注我，每天一个实用小知识。', '觉得有帮助，转给身边需要的人。', '想听更多，评论区告诉我你的问题。']
+  },
+  '种草分享': {
+    open: ['姐妹们，今天必须分享一个，', '最近挖到宝了，', '听我说，这条一定要看完，', '终于整理好了，'],
+    self: ['我是{city}的{identity}，', '作为一枚{city}的{identity}，', '我在{city}当{identity}，', '一个爱折腾的{identity}，'],
+    body: ['关于「{topic}」我真的有发言权，好用的我都整理好了。', '「{topic}」我试了一圈，最后留下来的就这几个。', '「{topic}」这样选，真的不踩雷。', '「{topic}」的宝藏心得，今天全部分享给你们。'],
+    close: ['需要的姐妹评论区扣1，我发你。', '关注我，带你少走弯路。', '有更好推荐的也来评论区安利一下～', '收藏起来，用到的时候不迷路。']
+  },
+  '情感共鸣': {
+    open: ['有没有那么一瞬间，', '如果你也正在经历，', '成年人的世界，', '深夜刷到这条的你，'],
+    self: ['我是{city}的一名{identity}，', '在{city}做{identity}的这些年，', '我是一名{identity}，', '一个在{city}认真生活的{identity}，'],
+    body: ['关于「{topic}」，想对屏幕前的你说几句心里话。', '「{topic}」这件事，我们都一样，会累也会迷茫。', '「{topic}」，愿每个认真生活的人都被温柔以待。', '说起「{topic}」，我总想起那些咬牙坚持的日子。'],
+    close: ['如果刷到了这里，请先好好抱抱自己。', '愿你我都能被生活温柔以待，评论区留个晚安吧。', '你不是一个人，我一直都在。', '把这条转给需要的人，也算我们互相打气。']
+  },
+  '俏皮可爱': {
+    open: ['嘿嘿，', '偷偷告诉你，', '今天的视频有点甜哦～', '叮咚，你有一条新消息，'],
+    self: ['我是{city}的{identity}呀～', '我是一名{identity}，', '我在{city}当{identity}，可可爱爱的那种，', '一个超有趣的{identity}，'],
+    body: ['今天来聊聊「{topic}」，小板凳坐好啦！', '「{topic}」的小秘密，我只告诉你哦。', '关于「{topic}」，快拿小本本记好咯～', '「{topic}」这件事，听我慢慢说给你听呀。'],
+    close: ['不点个赞我可要嘟嘴了哦～', '评论区找我玩呀，都会回的！', '关注我，下次还来唠叨你～', '喜欢的扣个小心心，爱你们哟。']
+  },
+  '沉稳大气': {
+    open: ['大家好。', '今天，我们聊一个话题。', '开门见山，', '占用你一分钟时间，'],
+    self: ['我是在{city}工作的{identity}。', '从事{identity}这些年，', '我是{city}的{identity}，', '作为一名{identity}，'],
+    body: ['关于「{topic}」，我有几点思考，与各位分享。', '「{topic}」，值得被认真对待。', '谈「{topic}」，先说结论。', '「{topic}」看似简单，背后却有不少门道。'],
+    close: ['感谢观看，欢迎在评论区交流。', '认同的朋友，欢迎点赞关注。', '我们下期再见。', '希望这条视频对你有所启发。']
+  }
+};
+
+/* ================= 说话内容：生成 / 仿写 ================= */
+function speechContext() {
+  const identity = state.sel.subject.identity[0] || '在这座城市打拼的普通人';
+  const city = ($('inpCity').value || '').trim() || '本地';
+  const topic = ($('inpTopic').value || '').trim() || '日常';
+  return { identity, city, topic, style: state.style };
+}
+function genSpeech(style, ctx, rnd) {
+  const S = SPEECH[style] || SPEECH['自然亲切'];
+  const r = rnd || Math.random;
+  const P = arr => arr[Math.floor(r() * arr.length)];
+  const fill = t => t.replace(/\{identity\}/g, ctx.identity).replace(/\{city\}/g, ctx.city).replace(/\{topic\}/g, ctx.topic);
+  const bodies = S.body.slice();
+  const b1 = bodies.splice(Math.floor(r() * bodies.length), 1)[0];
+  const b2 = bodies[Math.floor(r() * bodies.length)];
+  const useTwo = r() < 0.75;
+  const parts = [P(S.open), P(S.self), b1];
+  if (useTwo) parts.push(b2);
+  parts.push(P(S.close));
+  return parts.map(fill).join('');
+}
+function splitSentences(text) {
+  const m = text.match(/[^。！？!?…]+[。！？!?…]*/g) || [];
+  return m.map(s => s.trim()).filter(Boolean);
+}
+function imitateSample(sample, style) {
+  sample = (sample || '').trim();
+  if (!sample) return '';
+  const sents = splitSentences(sample);
+  const S = SPEECH[style] || SPEECH['自然亲切'];
+  const hook = pick(S.open);
+  const close = pick(S.close);
+  const mode = randInt(0, 3);
+  if (sents.length === 1) {
+    return hook + sents[0].replace(/[。！？!?]+$/, '') + '。' + close;
+  }
+  if (mode === 0) {            // 换头换尾：保留主体内容，换开场与收尾
+    return hook + sents.slice(0, -1).join('') + close;
+  }
+  if (mode === 1) {            // 倒装：自我介绍后置，先抛钩子
+    const head = sents[0], rest = sents.slice(1, -1).join('');
+    return hook + rest + head + close;
+  }
+  if (mode === 2) {            // 原样保留 + 风格化收尾
+    return sents.join('') + close;
+  }
+  // 去重精简：去掉重复的口语短句，再补收尾
+  const seen = new Set(), parts = [];
+  sents.join('').split(/[，,]/).forEach(cl => {
+    const k = cl.replace(/[。！？!?\s]/g, '');
+    if (k && !seen.has(k)) { seen.add(k); parts.push(cl.trim()); }
+  });
+  return parts.join('，').replace(/[，,。]+$/, '') + '。' + close;
+}
+
+/* ================= 提示词拼装 ================= */
+function getSpeechText() { return $('inpSpeech').value.trim(); }
+function getNegText() { return $('inpNeg').value.trim(); }
+
+function composePrompt(sel, params, speech, neg) {
+  const s = sel.subject;
+  const identity = s.identity.length ? s.identity.join('、') : '普通人';
+  const subjectHead = ['是一名' + identity].concat(s.look, s.expr).join('，');
+  const subjectTail = s.action.concat(['不要字幕']).join('，');
+  const subjectLine = '主体：主体人物' + subjectHead + '。' + subjectTail + '。';
+
+  const o = sel.outfit;
+  const styleTxt = o.style.length ? o.style.join('、') : '简约日常装';
+  const colorTxt = o.color.length ? o.color.join('、') + '的' : '';
+  const outfitLine = '服装：穿着' + colorTxt + styleTxt + (o.match.length ? '，' + o.match.join('，') : '') + '。';
+
+  const b = sel.scene;
+  const bgParts = [b.place.join('、'), b.time.join('、'), b.light.join('，'), b.mood.join('，')].filter(Boolean);
+  const bgLine = '背景：' + (bgParts.length ? bgParts.join('，') + '。' : '不做限定。');
+
+  const c = sel.camera;
+  const camParts = [];
+  DATA.camera.groups.forEach(g => { if (c[g.key].length) camParts.push(c[g.key].join('，')); });
+  const camLine = '镜头语言：' + (camParts.length ? camParts.join('，') + '。' : '不做限定。');
+
+  const speechLine = '说话内容：' + (speech || '（待填写）');
+
+  const p = params;
+  const paramLine = '视频参数：比例 ' + p.ratio + '｜时长 ' + p.duration + '｜画面风格 ' + p.vstyle + '｜声音 ' + p.voice;
+  const negLine = '负面提示词：' + (neg || '无');
+
+  return [subjectLine, outfitLine, bgLine, camLine, speechLine, paramLine, negLine].join('\n');
+}
+
+function buildCurrentPrompt() {
+  state.prompt = composePrompt(state.sel, state.params, getSpeechText(), getNegText());
+  $('outPrompt').textContent = state.prompt;
+  return state.prompt;
+}
+
+/* ================= 批量生成 ================= */
+function cloneSel(sel) {
+  const o = {};
+  for (const dim in sel) { o[dim] = {}; for (const k in sel[dim]) o[dim][k] = sel[dim][k].slice(); }
+  return o;
+}
+/* 批量随机时，光线与时间保持合理搭配（避免“深夜+落日余晖”这类矛盾） */
+const LIGHT_BY_TIME = {
+  '清晨': ['光线柔和（漫反射自然光）', '明亮日光', '窗边自然光', '树影斑驳的光线'],
+  '上午': ['光线柔和（漫反射自然光）', '明亮日光', '窗边自然光', '树影斑驳的光线', '冷白色顶光'],
+  '中午': ['明亮日光', '树影斑驳的光线', '冷白色顶光', '光线柔和（漫反射自然光）'],
+  '下午': ['光线柔和（漫反射自然光）', '明亮日光', '窗边自然光', '树影斑驳的光线', '夕阳逆光'],
+  '傍晚': ['夕阳逆光', '落日余晖', '路灯暖光', '暖黄色灯光', '光线柔和（漫反射自然光）'],
+  '黄昏时分': ['夕阳逆光', '落日余晖', '路灯暖光', '暖黄色灯光', '光线柔和（漫反射自然光）'],
+  '晚上': ['暖黄色灯光', '霓虹灯光', '路灯暖光', '昏暗氛围光', '影棚柔光'],
+  '深夜': ['昏暗氛围光', '路灯暖光', '暖黄色灯光', '霓虹灯光'],
+  '雨天午后': ['窗边自然光', '昏暗氛围光', '光线柔和（漫反射自然光）', '冷白色顶光'],
+  '周末早晨': ['光线柔和（漫反射自然光）', '明亮日光', '窗边自然光', '树影斑驳的光线'],
+  '早上通勤时段': ['明亮日光', '光线柔和（漫反射自然光）', '树影斑驳的光线'],
+  '夏日午后': ['明亮日光', '树影斑驳的光线', '光线柔和（漫反射自然光）']
+};
+function randomSelForDim(dim) {
+  const out = {};
+  DATA[dim].groups.forEach(g => {
+    let pool = g.options;
+    if (dim === 'scene' && g.key === 'light' && out.time && out.time[0] && LIGHT_BY_TIME[out.time[0]]) {
+      pool = LIGHT_BY_TIME[out.time[0]];
+    }
+    const min = Math.min(g.pmin, pool.length);
+    const max = Math.min(g.pmax, pool.length);
+    out[g.key] = pickN(pool, randInt(min, max));
+  });
+  return out;
+}
+function randomParams() {
+  const o = {};
+  PARAMS.forEach(p => { o[p.key] = pick(p.options); });
+  return o;
+}
+function generateBatch(n) {
+  const list = [], seen = new Set();
+  const maxTry = n * 40 + 500;
+  let tries = 0;
+  const baseCtx = speechContext();
+  while (list.length < n && tries < maxTry) {
+    tries++;
+    const sel = cloneSel(state.sel);
+    ['subject', 'outfit', 'scene', 'camera'].forEach(dim => {
+      if (!state.locked[dim]) sel[dim] = randomSelForDim(dim);
+    });
+    if (!sel.subject.identity.length) sel.subject.identity = ['普通人'];
+    let speech;
+    if (state.locked.speech) {
+      speech = getSpeechText();
+    } else {
+      const ctx = Object.assign({}, baseCtx, { identity: sel.subject.identity[0] || baseCtx.identity });
+      speech = genSpeech(state.style, ctx);
+    }
+    const params = state.locked.params ? state.params : randomParams();
+    const text = composePrompt(sel, params, speech, getNegText());
+    if (seen.has(text)) continue;
+    seen.add(text);
+    list.push(text);
+  }
+  return list;
+}
+function renderBatch() {
+  const box = $('batchList');
+  const list = state.batch;
+  const n = list.length;
+  $('btnCopyAll').disabled = n === 0;
+  $('btnTxtAll').disabled = n === 0;
+  if (!n) { box.innerHTML = ''; return; }
+  let html = '';
+  for (let i = 0; i < n; i++) {
+    html += '<div class="batch-item"><div class="bi-head"><span class="bi-no"><span class="dot"></span>提示词 #' + String(i + 1).padStart(3, '0') + '</span><button class="mini" data-i="' + i + '">复制本条</button></div><pre>' + esc(list[i]) + '</pre></div>';
+  }
+  box.innerHTML = html;
+}
+function batchTextAll() {
+  return state.batch.map((t, i) => '===== 提示词 #' + String(i + 1).padStart(3, '0') + ' =====\n' + t).join('\n\n');
+}
+
+/* ================= 复制 / 导出 ================= */
+async function copyText(text) {
+  if (!text) return false;
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  ta.remove();
+  return ok;
+}
+function stamp() {
+  const d = new Date(), p = x => String(x).padStart(2, '0');
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes());
+}
+function downloadTxt(filename, content) {
+  const blob = new Blob(['\ufeff' + content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+/* ================= 联动 & 事件 ================= */
+function afterChange() { buildCurrentPrompt(); }
+
+function renderAll() {
+  Object.keys(DATA).forEach(dim => renderDim(dim));
+  renderStyleChips();
+  renderParams();
+  afterChange();
+}
+
+/* 成品案例（来自用户提供的样板） */
+function sampleState() {
+  return {
+    subject: {
+      identity: ['女医生'],
+      look: ['戴着无框圆眼镜（镜片带有微微的蓝光反射）'],
+      expr: ['笑容灿烂、露出牙齿', '正视镜头'],
+      action: ['一边走路一边说话']
+    },
+    outfit: { style: ['新中式交领外搭'], color: ['浅青色（薄荷绿）'], match: ['内搭白色打底衫'] },
+    scene: { place: ['城市路边', '热闹的街区'], time: ['晚上'], light: ['光线柔和（漫反射自然光）'], mood: [] },
+    camera: {
+      angle: ['手机前置摄像头自拍视角'], shot: ['近景（半身照）'], move: [],
+      dof: ['景深较深（人物和背景都相对清晰）'], compose: ['人物位于画面正中', '平视角度']
+    }
+  };
+}
+function loadSample() {
+  state.sel = cloneSel(sampleState());
+  state.style = '真诚聊天';
+  state.params = Object.assign({}, DEF_PARAMS);
+  $('inpTopic').value = '我在无锡当男科女医生';
+  $('inpCity').value = '无锡';
+  $('inpSample').value = DEF_SAMPLE;
+  $('inpSpeech').value = DEF_SAMPLE;
+  $('inpNeg').value = DEF_NEG;
+  renderAll();
+  toast('已载入成品案例，可直接点「生成完整提示词」或「批量生成」');
+}
+function resetAll() {
+  state.sel = emptySel();
+  state.style = '自然亲切';
+  state.params = Object.assign({}, DEF_PARAMS);
+  $('inpTopic').value = ''; $('inpCity').value = ''; $('inpSample').value = ''; $('inpSpeech').value = ''; $('inpNeg').value = DEF_NEG;
+  state.batch = []; $('batchStatus').textContent = ''; renderBatch();
+  renderAll();
+  toast('已清空，重新开始搭配吧');
+}
+
+function bindEvents() {
+  // 锁定开关
+  document.querySelectorAll('input[data-lock]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      state.locked[cb.dataset.lock] = cb.checked;
+      cb.closest('label').classList.toggle('on', cb.checked);
+    });
+  });
+
+  // 说话内容相关
+  $('inpSpeech').addEventListener('input', afterChange);
+  $('inpNeg').addEventListener('input', afterChange);
+
+  $('btnImitate').addEventListener('click', () => {
+    const sample = $('inpSample').value.trim();
+    if (!sample) { toast('请先在「原始样板」里粘贴一条口播'); $('inpSample').focus(); return; }
+    $('inpSpeech').value = imitateSample(sample, state.style);
+    afterChange();
+    toast('已按「' + state.style + '」风格仿写一版，可继续点击换一版');
+  });
+  $('btnDraft').addEventListener('click', () => {
+    const ctx = speechContext();
+    $('inpSpeech').value = genSpeech(state.style, ctx);
+    afterChange();
+    toast('已按当前主体身份 + 主题 + 风格生成口播草稿');
+  });
+  $('btnSpeechClear').addEventListener('click', () => { $('inpSpeech').value = ''; afterChange(); });
+
+  // 单条输出
+  $('btnGen').addEventListener('click', () => { buildCurrentPrompt(); toast('已生成完整提示词'); });
+  $('btnCopyOne').addEventListener('click', async () => {
+    const t = state.prompt || buildCurrentPrompt();
+    const ok = await copyText(t);
+    $('oneStatus').textContent = ok ? '已复制到剪贴板 ✓' : '复制失败，请手动全选复制';
+    toast(ok ? '已复制完整提示词' : '复制失败，请手动复制');
+    setTimeout(() => { $('oneStatus').textContent = '左侧改动会自动实时刷新'; }, 2500);
+  });
+  $('btnTxtOne').addEventListener('click', () => {
+    const t = state.prompt || buildCurrentPrompt();
+    downloadTxt('短视频提示词_' + stamp() + '.txt', t + '\n');
+    toast('已导出 TXT 文件');
+  });
+
+  // 批量
+  $('btnBatch').addEventListener('click', () => {
+    let n = parseInt($('inpCount').value, 10);
+    if (!n || n < 1) n = 1;
+    if (n > 200) n = 200;
+    $('inpCount').value = n;
+    $('batchStatus').textContent = '正在生成 ' + n + ' 条…';
+    $('btnBatch').disabled = true;
+    setTimeout(() => {
+      const t0 = Date.now();
+      state.batch = generateBatch(n);
+      renderBatch();
+      const locks = Object.keys(state.locked).filter(k => state.locked[k]);
+      const lockTxt = locks.length ? '；已锁定：' + locks.map(k => ({ subject: '主体', outfit: '服装', scene: '背景', camera: '镜头语言', speech: '说话内容', params: '视频参数' }[k])).join('、') : '；未锁定任何环节（全部随机）';
+      $('batchStatus').textContent = '已生成 ' + state.batch.length + ' / ' + n + ' 条不重复提示词（' + (Date.now() - t0) + ' ms）' + lockTxt;
+      $('btnBatch').disabled = false;
+      toast('批量生成完成，共 ' + state.batch.length + ' 条');
+    }, 30);
+  });
+  $('btnCopyAll').addEventListener('click', async () => {
+    if (!state.batch.length) return;
+    const ok = await copyText(batchTextAll());
+    toast(ok ? '已复制全部 ' + state.batch.length + ' 条' : '复制失败，请改用导出 TXT');
+  });
+  $('btnTxtAll').addEventListener('click', () => {
+    if (!state.batch.length) return;
+    downloadTxt('短视频提示词_批量' + state.batch.length + '条_' + stamp() + '.txt', batchTextAll() + '\n');
+    toast('已导出批量 TXT 文件');
+  });
+  $('batchList').addEventListener('click', async e => {
+    const btn = e.target.closest('.mini');
+    if (!btn) return;
+    const t = state.batch[+btn.dataset.i];
+    const ok = await copyText(t);
+    btn.textContent = ok ? '已复制 ✓' : '复制失败';
+    setTimeout(() => { btn.textContent = '复制本条'; }, 1500);
+  });
+
+  // 顶部
+  $('btnSample').addEventListener('click', loadSample);
+  $('btnReset').addEventListener('click', resetAll);
+}
+
+/* ================= 启动 ================= */
+function init() {
+  $('inpNeg').value = DEF_NEG;
+  document.querySelectorAll('input[data-lock]').forEach(cb => {
+    cb.checked = !!state.locked[cb.dataset.lock];
+    cb.closest('label').classList.toggle('on', cb.checked);
+  });
+  renderAll();
+  bindEvents();
+}
+document.addEventListener('DOMContentLoaded', init);
+
+</script>
+</body>
+</html>
