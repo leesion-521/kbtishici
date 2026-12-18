@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>口播提示词-leesion</title>
+<title>短视频提示词生成器</title>
 <style>
 :root{
   --bg:#f3f5fa; --card:#ffffff; --ink:#1b2230; --sub:#667085; --line:#e4e8f0;
@@ -47,6 +47,9 @@ button,input,textarea{font-family:inherit;font-size:inherit}
 .chip.custom{border-style:dashed;border-color:#a8b0f0}
 .chip.custom.on{background:var(--accent-2);border-color:var(--accent-2);border-style:solid;box-shadow:0 2px 6px rgba(15,157,138,.25)}
 .chip.custom .x{margin-left:4px;opacity:.75;font-size:11px}
+.chip.rnd{border-color:#f0b357;background:#fff8ec;color:#9a5b00;font-weight:600}
+.chip.rnd:hover{border-color:#e8890c;color:#8a4b00;background:#fff1da}
+.chip.rnd.on{background:linear-gradient(135deg,#f59e0b,#d97706);border-color:#c2740a;color:#fff;box-shadow:0 2px 7px rgba(217,119,6,.3)}
 .custom-row{display:flex;gap:6px;margin-top:7px}
 .custom-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:12.5px;outline:none;background:#fff}
 .custom-row input:focus{border-color:var(--accent)}
@@ -90,7 +93,7 @@ footer{text-align:center;color:#98a2b3;font-size:12px;padding:0 20px 26px}
 
 <header class="top">
   <div class="brand">
-    <h1>口播提示词-leesion</h1>
+    <h1>短视频提示词生成器</h1>
     <p>主体 · 服装 · 背景 · 镜头语言 · 说话内容 —— 自由组合，单条生成 / 批量 100–200 条 / 一键导出</p>
   </div>
   <div class="top-actions">
@@ -177,7 +180,7 @@ footer{text-align:center;color:#98a2b3;font-size:12px;padding:0 20px 26px}
         <label>生成数量 <input type="number" id="inpCount" class="inp sm" value="100" min="1" max="200"></label>
         <span class="hint">默认 100 条，最多 200 条</span>
       </div>
-      <p class="hint" style="margin:6px 0 0">在左侧各环节右上角勾选「锁定本环节」，该环节就保持不变；未锁定的环节随机组合。</p>
+      <p class="hint" style="margin:6px 0 0">勾选「锁定本环节」则该环节在所有条目中保持不变；未锁定的环节随机组合。任意分组里的 <b style="color:#b45309">⚄ 随机 / 男性随机 / 女性随机</b> 会在生成时自动抽成具体描述；主体的四个分组都设为同一种性别随机时，整条主体特征保持同一性别，服装款式的随机也会跟随该性别。点「生成完整提示词」可让随机项重新抽一版。</p>
       <div class="btn-row">
         <button class="btn primary" id="btnBatch">一键批量生成</button>
         <button class="btn" id="btnCopyAll" disabled>复制全部</button>
@@ -220,6 +223,46 @@ const DATA = {
     { key: 'dof', label: '景深与画质', pmin: 1, pmax: 1, options: ['景深较深（人物和背景都相对清晰）','浅景深（背景虚化）','背景强虚化','4K高清画质','轻微胶片颗粒','画面稳定无抖动','柔和电影感调色'] },
     { key: 'compose', label: '构图与角度', pmin: 1, pmax: 2, options: ['人物位于画面正中','三分法构图','平视角度','略微俯视','居中偏左','留白构图','对称构图','前景带一点遮挡','人物占画面三分之一'] }
   ]}
+};
+
+/* 随机选项：选中后由生成器自动抽成具体描述 */
+const RND_ANY = '⚄ 随机';
+const RND_MALE = '⚄ 男性随机';
+const RND_FEMALE = '⚄ 女性随机';
+const RND_KIND = {};
+RND_KIND[RND_MALE] = 'male'; RND_KIND[RND_FEMALE] = 'female'; RND_KIND[RND_ANY] = 'any';
+const RND_CHIPS = {
+  subject: [RND_MALE, RND_FEMALE, RND_ANY],
+  outfit: [RND_ANY], scene: [RND_ANY], camera: [RND_ANY]
+};
+
+/* 主体各组的男性 / 女性用词池；neutral 为男女通用项 */
+const GENDER_POOL = {
+  identity: {
+    male: ['健身教练','程序员','网约车司机','返乡创业青年','律师','摄影师','宠物店老板','外卖小哥','民宿老板','咖啡店店主'],
+    female: ['女医生','男科女医生','儿科护士','宝妈','小学老师','美妆博主','心理咨询师','花艺师','退休阿姨'],
+    neutral: ['大学生','职场白领','美食博主','会计','设计师','研究生']
+  },
+  look: {
+    male: ['戴着黑框眼镜','利落短发','浓眉大眼','小麦肤色','戴棒球帽','眉毛浓密','留着干净寸头','戴细框金丝眼镜'],
+    female: ['长发披肩','扎低马尾','空气刘海','素颜淡妆','皮肤白皙','笑起来有酒窝','高挑纤细','戴银色耳环','染栗色卷发','扎丸子头','头发随意盘起','笑起来眼睛弯弯'],
+    neutral: ['戴着无框圆眼镜','微胖圆脸','背着帆布包','戴着头戴式耳机']
+  },
+  expr: {
+    male: ['自信从容','淡定从容','表情认真专注','挑眉一笑','眼神发亮','开怀大笑'],
+    female: ['笑容灿烂、露出牙齿','眉眼弯弯','温柔亲切','俏皮眨眼','嘟嘴撒娇','抿嘴浅笑'],
+    neutral: ['正视镜头','微笑自然','略带惊讶','若有所思','一脸真诚','开怀大笑','眼神发亮']
+  },
+  action: {
+    male: ['对着镜头比手势','竖起大拇指','边走边回头','指向屏幕上方','双手摊开','靠在墙边说话','推门走进画面'],
+    female: ['托腮思考','低头整理衣角','坐在台阶上说话','把头发别到耳后','翻看手中书本'],
+    neutral: ['一边走路一边说话','挥手打招呼','手拿咖啡杯','边说话边点头','整理袖口','对着镜头摊手耸肩']
+  },
+  outfitStyle: {
+    male: ['宽松卫衣','简约白衬衫','工装外套','冲锋衣','西装外套','运动套装','牛仔外套','粗针织毛衣','Polo衫','风衣','棉麻宽松衬衫','短款羽绒服','灯芯绒外套','连帽卫衣'],
+    female: ['新中式交领外搭','针织开衫','碎花连衣裙','国风旗袍','吊带背心','A字半身裙','风衣','棉麻宽松衬衫','灯芯绒外套','粗针织毛衣'],
+    neutral: ['简约白衬衫','风衣','连帽卫衣','棉麻宽松衬衫','灯芯绒外套','粗针织毛衣']
+  }
 };
 
 const PARAMS = [
@@ -270,6 +313,55 @@ function toast(msg){
 function getGroup(dim, key){ return DATA[dim].groups.find(g => g.key === key); }
 function getMode(dim, key){ return state.mode[dim + '.' + key] || 'multi'; }
 
+/* ================= 随机令牌解析 ================= */
+function hasRandomSel(sel) {
+  for (const dim in DATA) for (const g of DATA[dim].groups)
+    if (sel[dim][g.key].some(v => RND_KIND[v])) return true;
+  return false;
+}
+function rndPoolFor(dim, key, kind) {
+  const g = getGroup(dim, key);
+  let pool = g.options;
+  const gp = dim === 'subject' ? GENDER_POOL[key] : (dim === 'outfit' && key === 'style' ? GENDER_POOL.outfitStyle : null);
+  if (gp && (kind === 'male' || kind === 'female')) {
+    pool = uniq((gp[kind] || []).concat(gp.neutral || []).filter(v => g.options.indexOf(v) >= 0));
+  }
+  return pool.length ? pool : g.options;
+}
+function pickForGroup(g, pool) {
+  const min = Math.min(g.pmin, pool.length), max = Math.min(g.pmax, pool.length);
+  return pickN(pool, randInt(min, max));
+}
+function resolveSel(sel) {
+  const out = cloneSel(sel);
+  // 主体整体性别跟随「人物身份」的令牌，避免男医生配长发、女医生配寸头
+  let genderHint = 'any';
+  for (const g of DATA.subject.groups) {
+    const t = out.subject[g.key].find(v => RND_KIND[v] && RND_KIND[v] !== 'any');
+    if (t) { genderHint = RND_KIND[t]; break; }
+  }
+  Object.keys(DATA).forEach(dim => {
+    DATA[dim].groups.forEach(g => {
+      const cur = out[dim][g.key];
+      const tok = cur.find(v => RND_KIND[v]);
+      if (!tok) return;
+      let kind = RND_KIND[tok];
+      if ((dim === 'subject' || (dim === 'outfit' && g.key === 'style')) && genderHint !== 'any') kind = genderHint;
+      let pool = rndPoolFor(dim, g.key, kind);
+      if (dim === 'scene' && g.key === 'light' && out.scene.time[0] && LIGHT_BY_TIME[out.scene.time[0]]) {
+        pool = LIGHT_BY_TIME[out.scene.time[0]];
+      }
+      out[dim][g.key] = pickForGroup(g, pool);
+    });
+  });
+  return out;
+}
+function resolveForCurrent(force) {
+  if (!hasRandomSel(state.sel)) { state._lastResolved = null; return resolveSel(state.sel); }
+  if (force || !state._lastResolved) state._lastResolved = resolveSel(state.sel);
+  return state._lastResolved;
+}
+
 /* ================= 渲染：主体/服装/背景/镜头 ================= */
 function renderDim(dim) {
   const box = $('dim-' + dim);
@@ -307,8 +399,26 @@ function buildGroup(dim, g) {
 
   const chips = document.createElement('div'); chips.className = 'chips';
   const pool = g.options;
+
+  (RND_CHIPS[dim] || []).forEach(v => {
+    const isOn = sel.indexOf(v) >= 0;
+    const c = document.createElement('span');
+    c.className = 'chip rnd' + (isOn ? ' on' : '');
+    c.textContent = v;
+    c.title = '生成时自动抽取具体' + g.label + '（会清除本组已选项）';
+    c.onclick = () => {
+      const cur = state.sel[dim][g.key];
+      const i = cur.indexOf(v);
+      if (i >= 0) cur.splice(i, 1);
+      else { cur.length = 0; cur.push(v); }
+      renderDim(dim); afterChange();
+    };
+    chips.appendChild(c);
+  });
+
   const all = pool.concat(sel.filter(v => pool.indexOf(v) < 0));
   all.forEach(v => {
+    if (RND_KIND[v]) return; // 随机令牌由上方单独渲染
     const isOn = sel.indexOf(v) >= 0;
     const isCustom = pool.indexOf(v) < 0;
     const c = document.createElement('span');
@@ -320,7 +430,7 @@ function buildGroup(dim, g) {
       const i = cur.indexOf(v);
       if (isCustom) { cur.splice(i, 1); }
       else if (i >= 0) { cur.splice(i, 1); }
-      else if (getMode(dim, g.key) === 'single') { cur.length = 0; cur.push(v); }
+      else if (getMode(dim, g.key) === 'single' || cur.some(x => RND_KIND[x])) { cur.length = 0; cur.push(v); }
       else { cur.push(v); }
       renderDim(dim); afterChange();
     };
@@ -337,7 +447,7 @@ function buildGroup(dim, g) {
     if (!v) return;
     const cur = state.sel[dim][g.key];
     if (cur.indexOf(v) < 0) {
-      if (getMode(dim, g.key) === 'single') cur.length = 0;
+      if (getMode(dim, g.key) === 'single' || cur.some(x => RND_KIND[x])) cur.length = 0;
       cur.push(v);
     }
     inp.value = '';
@@ -436,7 +546,9 @@ const SPEECH = {
 
 /* ================= 说话内容：生成 / 仿写 ================= */
 function speechContext() {
-  const identity = state.sel.subject.identity[0] || '在这座城市打拼的普通人';
+  const resolved = resolveForCurrent(false); // 随机令牌按当前解析结果取具体身份
+  const raw = resolved.subject.identity[0] || '在这座城市打拼的普通人';
+  const identity = RND_KIND[raw] ? ({ male: '一位男士', female: '一位女士', any: '普通人' }[RND_KIND[raw]]) : raw;
   const city = ($('inpCity').value || '').trim() || '本地';
   const topic = ($('inpTopic').value || '').trim() || '日常';
   return { identity, city, topic, style: state.style };
@@ -523,8 +635,9 @@ function composePrompt(sel, params, speech, neg) {
   return [subjectLine, outfitLine, bgLine, camLine, speechLine, paramLine, negLine].join('\n');
 }
 
-function buildCurrentPrompt() {
-  state.prompt = composePrompt(state.sel, state.params, getSpeechText(), getNegText());
+function buildCurrentPrompt(force) {
+  const resolved = resolveForCurrent(force);
+  state.prompt = composePrompt(resolved, state.params, getSpeechText(), getNegText());
   $('outPrompt').textContent = state.prompt;
   return state.prompt;
 }
@@ -550,16 +663,18 @@ const LIGHT_BY_TIME = {
   '早上通勤时段': ['明亮日光', '光线柔和（漫反射自然光）', '树影斑驳的光线'],
   '夏日午后': ['明亮日光', '树影斑驳的光线', '光线柔和（漫反射自然光）']
 };
-function randomSelForDim(dim) {
+function randomSelForDim(dim, genderHint) {
   const out = {};
   DATA[dim].groups.forEach(g => {
     let pool = g.options;
+    const tok = state.sel[dim][g.key].find(v => RND_KIND[v]);
+    let kind = tok ? RND_KIND[tok] : null;
+    if ((dim === 'subject' || (dim === 'outfit' && g.key === 'style')) && genderHint && genderHint !== 'any') kind = genderHint;
+    if (kind && kind !== 'any') pool = rndPoolFor(dim, g.key, kind);
     if (dim === 'scene' && g.key === 'light' && out.time && out.time[0] && LIGHT_BY_TIME[out.time[0]]) {
       pool = LIGHT_BY_TIME[out.time[0]];
     }
-    const min = Math.min(g.pmin, pool.length);
-    const max = Math.min(g.pmax, pool.length);
-    out[g.key] = pickN(pool, randInt(min, max));
+    out[g.key] = pickForGroup(g, pool);
   });
   return out;
 }
@@ -573,11 +688,18 @@ function generateBatch(n) {
   const maxTry = n * 40 + 500;
   let tries = 0;
   const baseCtx = speechContext();
+  const fixed = resolveSel(state.sel); // 锁定环节一次性解析为具体值
+  let subjectGender = 'any';
+  for (const g of DATA.subject.groups) {
+    const t = state.sel.subject[g.key].find(v => RND_KIND[v] && RND_KIND[v] !== 'any');
+    if (t) { subjectGender = RND_KIND[t]; break; }
+  }
   while (list.length < n && tries < maxTry) {
     tries++;
     const sel = cloneSel(state.sel);
     ['subject', 'outfit', 'scene', 'camera'].forEach(dim => {
-      if (!state.locked[dim]) sel[dim] = randomSelForDim(dim);
+      if (state.locked[dim]) sel[dim] = cloneSel(fixed)[dim];
+      else sel[dim] = randomSelForDim(dim, (dim === 'subject' || dim === 'outfit') ? subjectGender : null);
     });
     if (!sel.subject.identity.length) sel.subject.identity = ['普通人'];
     let speech;
@@ -715,7 +837,7 @@ function bindEvents() {
   $('btnSpeechClear').addEventListener('click', () => { $('inpSpeech').value = ''; afterChange(); });
 
   // 单条输出
-  $('btnGen').addEventListener('click', () => { buildCurrentPrompt(); toast('已生成完整提示词'); });
+  $('btnGen').addEventListener('click', () => { buildCurrentPrompt(true); toast('已生成完整提示词，随机项已重新抽取'); });
   $('btnCopyOne').addEventListener('click', async () => {
     const t = state.prompt || buildCurrentPrompt();
     const ok = await copyText(t);
